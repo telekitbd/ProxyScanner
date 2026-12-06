@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proxy Scanner</title><style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif}
+body{background:#0b1020;color:#e8ecf8;padding:18px 16px}
+h1{font-size:22px}h1 span{color:#2ee6a6}.sub{color:#8b94b3;font-size:13px;margin:4px 0 16px}
+button{border:0;border-radius:14px;padding:14px;font-size:15px;font-weight:700;width:100%;background:#2ee6a6;color:#06231a}
+button:disabled{opacity:.5}.ghost{background:#1c2542;color:#e8ecf8;margin-top:8px}
+textarea{width:100%;margin-top:12px;background:#141b33;border:1px solid #263052;border-radius:12px;color:#e8ecf8;padding:10px;height:64px}
+.bar{height:6px;background:#1c2542;border-radius:6px;margin:14px 0 6px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#2ee6a6}
+#msg{font-size:12px;color:#8b94b3}
+.stats{display:flex;gap:8px;margin:12px 0}.stats div{flex:1;background:#141b33;border-radius:12px;padding:10px;text-align:center;font-size:12px;color:#8b94b3}.stats b{display:block;font-size:20px;color:#fff}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{padding:8px 0;font-size:12px;background:#141b33;color:#8b94b3}.tabs .on{background:#2ee6a6;color:#06231a}
+.card{background:#141b33;border:1px solid #263052;border-radius:14px;padding:12px;margin-bottom:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.ip{font-weight:700;font-size:15px;word-break:break-all}
+.tag{font-size:11px;font-weight:700;padding:4px 8px;border-radius:8px;background:#26345f;white-space:nowrap}
+.meta{font-size:12px;color:#8b94b3;margin-top:8px}.VALID{color:#2ee6a6}.AUTH{color:#ffc857}.DEAD{color:#ff6b7a}.INVALID{color:#ff6b7a}.VERIFYING{color:#8b94b3}
+.hint{font-size:11px;color:#565f82;margin-top:2px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.overlay.hidden{display:none}
+.sheet{background:#141b33;border:1px solid #263052;border-radius:18px 18px 0 0;padding:18px 16px 22px;width:100%;max-width:480px}
+.sheet h2{font-size:16px;margin-bottom:2px}.sheet .ip{font-size:13px;color:#8b94b3;font-weight:400;display:block;margin-bottom:12px}
+.sheet input{width:100%;background:#0b1020;border:1px solid #263052;border-radius:10px;color:#e8ecf8;padding:11px;font-size:14px;margin-bottom:10px}
+.sheet .row2{display:flex;gap:8px}.sheet .row2 button{margin-top:4px}
+</style></head><body>
+<h1>Proxy <span>Scanner</span></h1><p class="sub">Root scan • SOCKS5 / SOCKS4 / HTTP auto check</p>
+<button class="go" onclick="run()">🔍 Scan Connected Apps / VPN</button>
+<textarea id="in" placeholder="Manual check: ip:port (one per line)"></textarea>
+<button class="go ghost" onclick="manual()">Manual Check</button>
+<div class="bar"><i id="p"></i></div><div id="msg">Ready</div>
+<div class="stats"><div><b id="n">0</b>Checked</div><div><b id="v" class="VALID">0</b>Valid</div><div><b id="a" class="AUTH">0</b>Auth</div></div>
+<div class="tabs"></div><div id="list"></div>
+<button class="ghost" onclick="copyAll()">📋 Copy All Valid Proxies</button>
+<div class="overlay hidden" id="ov" onclick="if(event.target.id=='ov')closeAuth()">
+  <div class="sheet">
+    <h2>Proxy login<span class="ip" id="ovaddr"></span></h2>
+    <input id="ovuser" placeholder="Username" autocapitalize="off" autocorrect="off">
+    <input id="ovpass" placeholder="Password" type="password">
+    <div class="row2"><button class="ghost" onclick="closeAuth()" style="flex:1">Cancel</button><button onclick="submitAuth()" style="flex:1">Verify</button></div>
+  </div>
+</div>
+<script>
+let all=[],total=0,filter='VALID';const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const addr=r=>(r.host.includes(':')?'['+r.host+']':r.host)+':'+r.port;
+const url=r=>r.type.toLowerCase()+'://'+addr(r);
+function busy(b){document.querySelectorAll('.go').forEach(x=>x.disabled=b)}
+function run(){if(!window.Android)return;busy(true);$('msg').textContent='Reading connections with root…';Android.scan()}
+function manual(){if(!window.Android||!$('in').value.trim())return;busy(true);Android.manual($('in').value)}
+function start(t){total=t;all=[];$('msg').textContent='Checking '+t+' addresses…';draw()}
+function add(r){all.push(r);draw()}
+function finish(){busy(false);$('p').style.width='100%';$('msg').textContent='Done ✔'}
+function fail(m){busy(false);$('msg').textContent='Error: '+m}
+function draw(){
+$('n').textContent=all.length;$('v').textContent=all.filter(r=>r.status=='VALID').length;$('a').textContent=all.filter(r=>r.status=='AUTH').length;
+$('p').style.width=(total?all.length/total*100:0)+'%';
+document.querySelector('.tabs').innerHTML=['VALID','AUTH','DEAD','ALL'].map(f=>`<button class="${f==filter?'on':''}" onclick="filter='${f}';draw()">${f=='DEAD'?'NOT PROXY':f}</button>`).join('');
+const label=r=>({VALID:'● Valid '+r.ms+' ms',AUTH:'● Password required — tap to try login',INVALID:'● Login failed — tap to retry',VERIFYING:'● Checking login…',DEAD:'● Not a proxy / offline'})[r.status];
+$('list').innerHTML=all.map((r,i)=>[r,i]).filter(([r])=>filter=='ALL'||r.status==filter||(filter=='AUTH'&&(r.status=='INVALID'||r.status=='VERIFYING'))).map(([r,i])=>`<div class="card" onclick="cardClick(${i})"><div class="row"><span class="ip">${esc(addr(r))}</span><span class="tag">${r.type}</span></div><div class="row meta"><span>${esc(r.app)}</span><span class="${r.status}">${label(r)}</span></div></div>`).join('')||'<div class="card meta">Nothing here</div>'}
+function cardClick(i){
+ const r=all[i];
+ if(r.status=='VALID')return copy(i);
+ if(r.status=='AUTH'||r.status=='INVALID')return openAuth(i);
+}
+function copy(i){if(window.Android){Android.copy(url(all[i]));$('msg').textContent='Copied'}}
+function copyAll(){const t=all.filter(r=>r.status=='VALID').map(url).join('\n');if(t&&window.Android){Android.copy(t);$('msg').textContent='Copied'}}
+let authIndex=null;
+function openAuth(i){authIndex=i;$('ovaddr').textContent=addr(all[i])+' · '+all[i].type;$('ovuser').value='';$('ovpass').value='';$('ov').classList.remove('hidden')}
+function closeAuth(){$('ov').classList.add('hidden');authIndex=null}
+function submitAuth(){
+ if(authIndex==null||!window.Android)return;
+ const i=authIndex,r=all[i],user=$('ovuser').value,pass=$('ovpass').value;
+ r.status='VERIFYING';draw();closeAuth();
+ Android.verifyAuth(i,r.host,''+r.port,r.type,user,pass);
+}
+function authResult(i,status,ms){if(!all[i])return;all[i].status=status;all[i].ms=ms;draw()}
+draw();
+</script></body></html>
