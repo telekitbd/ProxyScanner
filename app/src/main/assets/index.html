@@ -42,7 +42,6 @@ textarea{width:100%;margin-top:12px;background:#141b33;border:1px solid #263052;
 let all=[],total=0,filter='VALID';const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const addr=r=>(r.host.includes(':')?'['+r.host+']':r.host)+':'+r.port;
-const url=r=>r.type.toLowerCase()+'://'+addr(r);
 function busy(b){document.querySelectorAll('.go').forEach(x=>x.disabled=b)}
 function run(){if(!window.Android)return;busy(true);$('msg').textContent='Reading connections with root…';Android.scan()}
 function manual(){if(!window.Android||!$('in').value.trim())return;busy(true);Android.manual($('in').value)}
@@ -61,8 +60,8 @@ function cardClick(i){
  if(r.status=='VALID')return copy(i);
  if(r.status=='AUTH'||r.status=='INVALID')return openAuth(i);
 }
-function copy(i){if(window.Android){Android.copy(url(all[i]));$('msg').textContent='Copied'}}
-function copyAll(){const t=all.filter(r=>r.status=='VALID').map(url).join('\n');if(t&&window.Android){Android.copy(t);$('msg').textContent='Copied'}}
+function copy(i){if(window.Android){Android.copy(addr(all[i]));$('msg').textContent='Copied'}}
+function copyAll(){const t=all.filter(r=>r.status=='VALID').map(addr).join('\n');if(t&&window.Android){Android.copy(t);$('msg').textContent='Copied'}}
 let authIndex=null;
 function openAuth(i){authIndex=i;$('ovaddr').textContent=addr(all[i])+' · '+all[i].type;$('ovuser').value='';$('ovpass').value='';$('ov').classList.remove('hidden')}
 function closeAuth(){$('ov').classList.add('hidden');authIndex=null}
