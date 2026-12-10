@@ -62,6 +62,32 @@ public class ProxyChecker {
         }
     }
 
+    /** Median time (ms) of up to 3 full round trips through the proxy; -1 if all fail.
+     *  user == null means no login. */
+    public static long latency(String host, int port, String type, String user, String pass) {
+        long[] times = new long[3];
+        int n = 0;
+        for (int k = 0; k < 3; k++) {
+            try (Socket s = new Socket()) {
+                long t = System.nanoTime();
+                s.connect(new InetSocketAddress(host, port), TIMEOUT);
+                s.setSoTimeout(TIMEOUT);
+                String r;
+                if (type.equals("SOCKS5")) r = user == null ? socks5(s) : socks5Auth(s, user, pass);
+                else if (type.equals("SOCKS4")) r = socks4(s, user == null ? "" : user);
+                else r = user == null ? http(s) : httpAuth(s, user, pass);
+                if ("OK".equals(r)) {
+                    verify(s);
+                    times[n++] = (System.nanoTime() - t) / 1000000;
+                }
+            } catch (Exception ignored) { }
+            if (k == 0 && n == 0) break; // dead proxy: don't wait for more timeouts
+        }
+        if (n == 0) return -1;
+        java.util.Arrays.sort(times, 0, n);
+        return n == 2 ? (times[0] + times[1]) / 2 : times[n / 2];
+    }
+
     static void verify(Socket s) throws Exception {
         SSLSocket tls = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault()).createSocket(s, TARGET, 443, true);
         SSLParameters p = tls.getSSLParameters();

@@ -77,6 +77,13 @@ public class MainActivity extends Activity {
                 } catch (Exception e) { js("fail(" + JSONObject.quote(String.valueOf(e.getMessage())) + ")"); }
             });
         }
+        // One at a time, so tests don't slow each other down and skew the numbers.
+        @JavascriptInterface public void latency(String key, String host, String port, String type, String user, String pass, boolean auth) {
+            jobs.execute(() -> {
+                long ms = ProxyChecker.latency(host, Integer.parseInt(port), type, auth ? user : null, auth ? pass : null);
+                js("latencyResult(" + JSONObject.quote(key) + "," + ms + ")");
+            });
+        }
         @JavascriptInterface public void copy(String s) {
             ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("proxy", s));
         }
