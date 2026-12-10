@@ -9,14 +9,14 @@ textarea{width:100%;margin-top:12px;background:#141b33;border:1px solid #263052;
 .bar{height:6px;background:#1c2542;border-radius:6px;margin:14px 0 6px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#2ee6a6}
 #msg{font-size:12px;color:#8b94b3}
 .stats{display:flex;gap:8px;margin:12px 0}.stats div{flex:1;background:#141b33;border-radius:12px;padding:10px;text-align:center;font-size:12px;color:#8b94b3}.stats b{display:block;font-size:20px;color:#fff}
-.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{padding:8px 0;font-size:12px;background:#141b33;color:#8b94b3}.tabs .on{background:#2ee6a6;color:#06231a}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.tabs button{flex:1 0 30%;width:auto;padding:8px 0;font-size:12px;background:#141b33;color:#8b94b3}.tabs .on{background:#2ee6a6;color:#06231a}
 .card{background:#141b33;border:1px solid #263052;border-radius:14px;padding:12px;margin-bottom:8px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px}.ip{font-weight:700;font-size:15px;word-break:break-all}
 .tag{font-size:11px;font-weight:700;padding:4px 8px;border-radius:8px;background:#26345f;white-space:nowrap}
 .meta{font-size:12px;color:#8b94b3;margin-top:8px}.VALID{color:#2ee6a6}.AUTH{color:#ffc857}.DEAD{color:#ff6b7a}.INVALID{color:#ff6b7a}.VERIFYING{color:#8b94b3}
 .hint{font-size:11px;color:#565f82;margin-top:2px}
 .card.best{border-color:#2ee6a6;border-width:2px}.fast{color:#2ee6a6}.mid{color:#ffc857}.slow{color:#ff6b7a}
-.card .test{margin-top:10px;padding:8px;font-size:12px;border-radius:10px}
+.card .acts{display:flex;gap:8px;margin-top:10px}.card .acts button{margin:0;padding:10px;font-size:12px;border-radius:10px}
 #best{margin-bottom:10px}#best:empty{display:none}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:10}
 .overlay.hidden{display:none}
@@ -25,16 +25,16 @@ textarea{width:100%;margin-top:12px;background:#141b33;border:1px solid #263052;
 .sheet input{width:100%;background:#0b1020;border:1px solid #263052;border-radius:10px;color:#e8ecf8;padding:11px;font-size:14px;margin-bottom:10px}
 .sheet .row2{display:flex;gap:8px}.sheet .row2 button{margin-top:4px}
 </style></head><body>
-<h1>Proxy <span>Scanner</span></h1><p class="sub">Root scan • SOCKS5 / SOCKS4 / HTTP auto check</p>
+<h1>Proxy <span>Scanner</span></h1><p class="sub">Root scan • SOCKS5 / SOCKS4 / HTTP auto check • v2.0</p>
 <button class="go" onclick="run()">🔍 Scan Connected Apps / VPN</button>
 <textarea id="in" placeholder="Manual check: ip:port (one per line)"></textarea>
 <button class="go ghost" onclick="manual()">Manual Check</button>
 <div class="bar"><i id="p"></i></div><div id="msg">Ready</div>
 <div class="stats"><div><b id="n">0</b>Checked</div><div><b id="v" class="VALID">0</b>Valid</div><div><b id="a" class="AUTH">0</b>Auth</div></div>
-<button class="go ghost" onclick="testAll()" style="margin:0 0 10px">⚡ Test Latency (All Valid)</button>
-<div id="best"></div>
-<div class="tabs"></div><div id="list"></div>
-<button class="ghost" onclick="copyAll()">📋 Copy All Valid Proxies</button>
+<button class="go ghost" onclick="testAll()" style="margin:0 0 10px">⚡ Test Latency (This Section)</button>
+<div class="tabs"></div>
+<div id="best"></div><div id="list"></div>
+<button class="ghost" onclick="copyAll()">📋 Copy All In This Section</button>
 <div class="overlay hidden" id="ov" onclick="if(event.target.id=='ov')closeAuth()">
   <div class="sheet">
     <h2>Proxy login<span class="ip" id="ovaddr"></span></h2>
@@ -44,64 +44,70 @@ textarea{width:100%;margin-top:12px;background:#141b33;border:1px solid #263052;
   </div>
 </div>
 <script>
-let all=[],total=0,filter='VALID';const $=i=>document.getElementById(i);
+let all=[],filter='ALL',total=0,pending=0,authIndex=null;const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const addr=r=>(r.host.includes(':')?'['+r.host+']':r.host)+':'+r.port;
+const key=r=>r.host+'|'+r.port;
+const TABS=[['ALL','ALL'],['HTTP','HTTP'],['SOCKS5','SOCKS5'],['SOCKS4','SOCKS4'],['AUTH','AUTH'],['DEAD','NOT PROXY']];
+const inTab=(r,f)=>f=='DEAD'?r.status=='DEAD':r.status!='DEAD'&&(f=='ALL'||(f=='AUTH'?r.status!='VALID':r.type==f));
+const shown=()=>all.filter(r=>inTab(r,filter));
+const rank=r=>r.status=='VALID'?(r.ms>=0?r.ms:1e8):r.status=='DEAD'?1e10:1e9;
+const speed=ms=>ms<500?'fast':ms<1500?'mid':'slow';
+const bestProxy=()=>shown().filter(r=>rank(r)<1e8).sort((a,b)=>a.ms-b.ms)[0];
 function busy(b){document.querySelectorAll('.go').forEach(x=>x.disabled=b)}
 function run(){if(!window.Android)return;busy(true);$('msg').textContent='Reading connections with root…';Android.scan()}
 function manual(){if(!window.Android||!$('in').value.trim())return;busy(true);Android.manual($('in').value)}
-function start(t){pending=0;total=t;all=[];$('msg').textContent='Checking '+t+' addresses…';draw()}
+function start(t){total=t;all=[];pending=0;filter='ALL';$('msg').textContent='Checking '+t+' addresses…';draw()}
 function add(r){all.push(r);draw()}
-function finish(){busy(false);$('p').style.width='100%';$('msg').textContent='Done ✔'}
+function finish(){busy(false);$('msg').textContent='Done ✔';draw()}
 function fail(m){busy(false);$('msg').textContent='Error: '+m}
+function setTab(f){filter=f;draw()}
+function label(r){return {VALID:'● Working',AUTH:'● Password required',INVALID:'● Login failed',VERIFYING:'● Checking login…',DEAD:'● Not a proxy / offline'}[r.status]}
+function latencyText(r){
+ if(r.testing)return 'Testing…';
+ if(r.status=='VALID')return r.ms<0?'<span class="slow">Timeout</span>':`<span class="${speed(r.ms)}">⚡ ${r.ms} ms</span>`;
+ if(r.ping==null)return '—';
+ return r.ping<0?'<span class="slow">Timeout</span>':`<span class="${speed(r.ping)}">TCP ping ${r.ping} ms</span>`}
+function card(r,top){
+ const i=all.indexOf(r),login=r.status=='AUTH'||r.status=='INVALID';
+ return `<div class="card${r===top?' best':''}"><div class="row"><span class="ip">${r===top?'🏆 ':''}${esc(addr(r))}</span><span class="tag">${r.type}</span></div>
+ <div class="row meta"><span>${esc(r.app)}</span><span class="${r.status}">${label(r)}</span></div>
+ <div class="row meta"><span>Latency</span><span>${latencyText(r)}</span></div>
+ <div class="acts"><button class="ghost" onclick="copyOne(${i})">📋 Copy</button><button class="ghost" ${r.testing?'disabled':''} onclick="testOne(${i})">⚡ Test</button>${login?`<button class="ghost" onclick="openAuth(${i})">🔑 Login</button>`:''}</div></div>`}
 function draw(){
-$('n').textContent=all.length;$('v').textContent=all.filter(r=>r.status=='VALID').length;$('a').textContent=all.filter(r=>r.status=='AUTH').length;
-$('p').style.width=(total?all.length/total*100:0)+'%';
-document.querySelector('.tabs').innerHTML=['VALID','AUTH','DEAD','ALL'].map(f=>`<button class="${f==filter?'on':''}" onclick="filter='${f}';draw()">${f=='DEAD'?'NOT PROXY':f}</button>`).join('');
-const label=r=>({VALID:'● Valid',AUTH:'● Password required — tap to try login',INVALID:'● Login failed — tap to retry',VERIFYING:'● Checking login…',DEAD:'● Not a proxy / offline'})[r.status];
-const top=bestProxy();
-$('best').innerHTML=top?`<div class="card best" onclick="copy(${all.indexOf(top)})"><div class="meta" style="margin:0 0 4px">🏆 Best latency — tap to copy</div><div class="row"><span class="ip">${esc(addr(top))}</span><span class="${speed(top.ms)}">${top.ms} ms</span></div></div>`:'';
-$('list').innerHTML=all.map((r,i)=>[r,i]).filter(([r])=>filter=='ALL'||r.status==filter||(filter=='AUTH'&&(r.status=='INVALID'||r.status=='VERIFYING'))).sort(([a],[b])=>rank(a)-rank(b)).map(([r,i])=>`<div class="card${r===top?' best':''}" onclick="cardClick(${i})"><div class="row"><span class="ip">${r===top?'🏆 ':''}${esc(addr(r))}</span><span class="tag">${r.type}</span></div><div class="row meta"><span>${esc(r.app)}</span><span class="${r.status}">${label(r)}</span></div>${r.status=='VALID'?latencyRow(r,i):''}</div>`).join('')||'<div class="card meta">Nothing here</div>'}
-const key=r=>r.host+'|'+r.port;
-const rank=r=>r.status=='VALID'&&r.ms>=0?r.ms:1e9;
-const speed=ms=>ms<500?'fast':ms<1500?'mid':'slow';
-const bestProxy=()=>all.filter(r=>rank(r)<1e9).sort((a,b)=>a.ms-b.ms)[0];
-function latencyRow(r,i){
- const t=r.testing?'Testing…':r.ms<0?'<span class="slow">Timeout</span>':`<span class="${speed(r.ms)}">⚡ ${r.ms} ms</span>`;
- return `<div class="row meta"><span>Latency</span>${t}</div><button class="ghost test" ${r.testing?'disabled':''} onclick="event.stopPropagation();testOne(${i})">Test again</button>`}
-let pending=0;
+ $('n').textContent=all.length;$('v').textContent=all.filter(r=>r.status=='VALID').length;$('a').textContent=all.filter(r=>r.status=='AUTH').length;
+ $('p').style.width=(total?all.length/total*100:0)+'%';
+ document.querySelector('.tabs').innerHTML=TABS.map(([f,n])=>`<button class="${f==filter?'on':''}" onclick="setTab('${f}')">${n} (${all.filter(r=>inTab(r,f)).length})</button>`).join('');
+ const top=bestProxy();
+ $('best').innerHTML=top?`<div class="card best"><div class="meta" style="margin:0 0 4px">🏆 Fastest in this section</div><div class="row"><span class="ip">${esc(addr(top))} · ${top.type}</span><span class="${speed(top.ms)}">${top.ms} ms</span></div></div>`:'';
+ $('list').innerHTML=shown().sort((a,b)=>rank(a)-rank(b)).map(r=>card(r,top)).join('')||'<div class="card meta">Nothing here</div>'}
+function toClipboard(t,n){
+ try{Android.copy(t);$('msg').textContent='Copied '+n}catch(e){$('msg').textContent='Copy failed: '+e.message}}
+function copyOne(i){toClipboard(addr(all[i]),addr(all[i]))}
+function copyAll(){const v=shown();if(!v.length){$('msg').textContent='Nothing to copy';return}toClipboard(v.map(addr).join('\n'),v.length+' proxies')}
 function testOne(i){
- const r=all[i];if(!window.Android||r.testing)return;
- r.testing=true;pending++;busy(true);draw();
- Android.latency(key(r),r.host,''+r.port,r.type,r.user||'',r.pass||'',r.user!=null);
-}
+ const r=all[i];if(r.testing)return;
+ const ok=r.status=='VALID';
+ try{
+  r.testing=true;pending++;busy(true);draw();
+  Android.latency(key(r),r.host,''+r.port,ok?r.type:'TCP',ok&&r.user?r.user:'',ok&&r.pass?r.pass:'',ok&&r.user!=null);
+ }catch(e){r.testing=false;if(--pending<=0){pending=0;busy(false)}$('msg').textContent='Test failed: '+e.message;draw()}}
 function testAll(){
- const v=all.map((r,i)=>[r,i]).filter(([r])=>r.status=='VALID');
- if(!v.length){$('msg').textContent='No valid proxy yet. Scan first.';return}
- filter='VALID';$('msg').textContent='Testing latency…';v.forEach(([r,i])=>testOne(i));
-}
+ const v=shown();
+ if(!v.length){$('msg').textContent='Nothing to test in this section';return}
+ $('msg').textContent='Testing latency…';v.forEach(r=>testOne(all.indexOf(r)))}
 function latencyResult(k,ms){
  const r=all.find(x=>key(x)==k);if(!r||!r.testing)return;
- r.testing=false;r.ms=ms;
- if(--pending<=0){pending=0;busy(false);const b=bestProxy();$('msg').textContent=b?'Best: '+addr(b)+' ('+b.ms+' ms)':'All timed out'}
- draw();
-}
-function cardClick(i){
- const r=all[i];
- if(r.status=='VALID')return copy(i);
- if(r.status=='AUTH'||r.status=='INVALID')return openAuth(i);
-}
-function copy(i){if(window.Android){Android.copy(addr(all[i]));$('msg').textContent='Copied'}}
-function copyAll(){const t=all.filter(r=>r.status=='VALID').map(addr).join('\n');if(t&&window.Android){Android.copy(t);$('msg').textContent='Copied'}}
-let authIndex=null;
+ r.testing=false;if(r.status=='VALID')r.ms=ms;else r.ping=ms;
+ if(--pending<=0){pending=0;busy(false);const b=bestProxy();$('msg').textContent=b?'Fastest: '+addr(b)+' ('+b.ms+' ms)':'Test finished'}
+ draw()}
 function openAuth(i){authIndex=i;$('ovaddr').textContent=addr(all[i])+' · '+all[i].type;$('ovuser').value='';$('ovpass').value='';$('ov').classList.remove('hidden')}
 function closeAuth(){$('ov').classList.add('hidden');authIndex=null}
 function submitAuth(){
  if(authIndex==null||!window.Android)return;
  const i=authIndex,r=all[i],user=$('ovuser').value,pass=$('ovpass').value;
  r.status='VERIFYING';r.user=user;r.pass=pass;draw();closeAuth();
- Android.verifyAuth(i,r.host,''+r.port,r.type,user,pass);
-}
+ Android.verifyAuth(i,r.host,''+r.port,r.type,user,pass)}
 function authResult(i,status,ms){if(!all[i])return;all[i].status=status;all[i].ms=ms;draw()}
 draw();
 </script></body></html>

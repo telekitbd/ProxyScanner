@@ -73,6 +73,10 @@ public class ProxyChecker {
                 s.connect(new InetSocketAddress(host, port), TIMEOUT);
                 s.setSoTimeout(TIMEOUT);
                 String r;
+                if (type.equals("TCP")) { // only time the connection (login needed / unknown type)
+                    times[n++] = (System.nanoTime() - t) / 1000000;
+                    continue;
+                }
                 if (type.equals("SOCKS5")) r = user == null ? socks5(s) : socks5Auth(s, user, pass);
                 else if (type.equals("SOCKS4")) r = socks4(s, user == null ? "" : user);
                 else r = user == null ? http(s) : httpAuth(s, user, pass);

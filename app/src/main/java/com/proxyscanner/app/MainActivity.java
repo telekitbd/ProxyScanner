@@ -85,7 +85,10 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void copy(String s) {
-            ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("proxy", s));
+            runOnUiThread(() -> {
+                ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("proxy", s));
+                android.widget.Toast.makeText(MainActivity.this, "Copied", android.widget.Toast.LENGTH_SHORT).show();
+            });
         }
         @JavascriptInterface public void verifyAuth(int index, String host, String port, String type, String user, String pass) {
             authJobs.execute(() -> {
